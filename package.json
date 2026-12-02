@@ -1,11 +1,32 @@
 {
   "name": "@setsig/browser",
-  "version": "0.8.0",
+  "version": "1.0.0",
   "description": "setsig.com browser & kiosk display SDK for physical presence validation",
-  "main": "dist/index.js",
-  "module": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
   "type": "module",
+  "files": [
+    "dist",
+    "cdn",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://setsig.com/en/docs",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/setsig/setsig-browser.git"
+  },
   "scripts": {
     "build": "tsc"
   },

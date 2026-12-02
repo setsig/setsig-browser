@@ -13,6 +13,7 @@ export declare class SetsigKiosk {
     private initLayout;
     private refreshToken;
     private updateDisplay;
+    private parseSafeSvg;
     private startCountdown;
     /**
      * Destroys the kiosk instance, clears active interval timers, and empties container.

@@ -16,7 +16,8 @@ export interface GeneratedKioskToken {
   tokenId: string;
   venueId: string;
   dynamicCode: string;
-  expiresAt: string;
+  expiresAt: number | string;
+  ttlRemaining?: number;
   qrSvg?: string;
   payload: string;
 }

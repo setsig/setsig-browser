@@ -69,13 +69,13 @@
       method: 'POST',
       headers: {
         'Authorization': 'Bearer ' + this.config.apiKey,
+        'X-Setsig-Client': 'sdk-browser-cdn/1.0.1',
         'Content-Type': 'application/json',
         'Accept': 'application/json'
       },
       body: JSON.stringify({
         venue_id: this.config.venueId,
-        ttl: this.currentTtl,
-        format: 'svg'
+        ttl_seconds: this.currentTtl
       })
     })
       .then(function (res) {
@@ -83,14 +83,20 @@
         return res.json();
       })
       .then(function (envelope) {
-        var data = envelope.data;
+        var data = (envelope && envelope.data) ? envelope.data : envelope;
         var qrTarget = self.containerEl.querySelector('#setsig-qr-target');
         var codeEl = self.containerEl.querySelector('#setsig-dynamic-code');
+        var tokenId = data.token_id || '';
+        var displayCode = data.dynamic_code || tokenId.slice(0, 12);
 
-        if (qrTarget && data.qr_svg) qrTarget.innerHTML = data.qr_svg;
-        if (codeEl) codeEl.textContent = data.dynamic_code;
+        if (qrTarget && data.qr_svg) {
+          qrTarget.innerHTML = data.qr_svg;
+        } else if (qrTarget && data.qr_payload) {
+          qrTarget.textContent = data.qr_payload;
+        }
+        if (codeEl) codeEl.textContent = displayCode;
 
-        self.secondsRemaining = self.currentTtl;
+        self.secondsRemaining = data.ttl_remaining || self.currentTtl;
         self.startCountdown();
 
         if (typeof self.config.onTokenGenerated === 'function') {

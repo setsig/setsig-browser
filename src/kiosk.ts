@@ -1,4 +1,5 @@
 import type { KioskConfig, GeneratedKioskToken } from "./types.js";
+import { generateQRMatrix, qrMatrixToSvgPath } from "./qr.js";
 
 /**
  * Controller for rendering and orchestrating dynamic TOTP QR kiosk displays.
@@ -97,14 +98,13 @@ export class SetsigKiosk {
         method: "POST",
         headers: {
           Authorization: `Bearer ${this.config.apiKey}`,
-          "X-Setsig-Client": "sdk-browser/0.8.0",
+          "X-Setsig-Client": "sdk-browser/1.0.1",
           "Content-Type": "application/json",
           Accept: "application/json",
         },
         body: JSON.stringify({
           venue_id: this.config.venueId,
-          ttl: this.currentTtl,
-          format: "svg",
+          ttl_seconds: this.currentTtl,
         }),
       });
 
@@ -112,22 +112,44 @@ export class SetsigKiosk {
         throw new Error(`Failed to generate dynamic token: HTTP ${resp.status}`);
       }
 
-      const envelope = (await resp.json()) as { data: { token_id: string; venue_id: string; dynamic_code: string; expires_at: string; qr_svg?: string; payload: string } };
-      const data = envelope.data;
+      const envelope = (await resp.json()) as {
+        data?: {
+          token_id: string;
+          venue_id?: string;
+          dynamic_code?: string;
+          expires_at: number | string;
+          ttl_remaining?: number;
+          qr_svg?: string;
+          qr_payload?: string;
+          payload?: string;
+        };
+        token_id?: string;
+        venue_id?: string;
+        dynamic_code?: string;
+        expires_at?: number | string;
+        ttl_remaining?: number;
+        qr_svg?: string;
+        qr_payload?: string;
+        payload?: string;
+      };
+      const data = envelope.data ?? envelope;
+      const qrPayload = data.qr_payload ?? data.payload ?? "";
+      const tokenId = data.token_id ?? "";
 
       const token: GeneratedKioskToken = {
-        tokenId: data.token_id,
-        venueId: data.venue_id,
-        dynamicCode: data.dynamic_code,
-        expiresAt: data.expires_at,
-        payload: data.payload,
+        tokenId,
+        venueId: data.venue_id ?? this.config.venueId,
+        dynamicCode: data.dynamic_code ?? tokenId.slice(0, 12),
+        expiresAt: data.expires_at ?? 0,
+        ttlRemaining: data.ttl_remaining ?? this.currentTtl,
+        payload: qrPayload,
       };
       if (data.qr_svg) {
         token.qrSvg = data.qr_svg;
       }
 
       this.updateDisplay(token);
-      this.secondsRemaining = this.currentTtl;
+      this.secondsRemaining = token.ttlRemaining ?? this.currentTtl;
       this.startCountdown();
 
       if (this.config.onTokenGenerated) {
@@ -147,10 +169,33 @@ export class SetsigKiosk {
     const qrTarget = this.containerEl.querySelector("#setsig-qr-target");
     const codeEl = this.containerEl.querySelector("#setsig-dynamic-code");
 
-    if (qrTarget && token.qrSvg) {
-      const sanitizedSvg = this.parseSafeSvg(token.qrSvg);
-      if (sanitizedSvg) {
-        qrTarget.replaceChildren(sanitizedSvg);
+    if (qrTarget) {
+      if (token.qrSvg) {
+        const sanitizedSvg = this.parseSafeSvg(token.qrSvg);
+        if (sanitizedSvg) {
+          qrTarget.replaceChildren(sanitizedSvg);
+        }
+      } else if (token.payload) {
+        const matrix = generateQRMatrix(token.payload);
+        const { viewBoxSize, pathData } = qrMatrixToSvgPath(matrix, 2);
+        const svgNS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("viewBox", `0 0 ${viewBoxSize} ${viewBoxSize}`);
+        svg.setAttribute("width", "220");
+        svg.setAttribute("height", "220");
+        svg.setAttribute("shape-rendering", "crispEdges");
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", "Dynamic setsig presence QR code");
+        const bg = document.createElementNS(svgNS, "rect");
+        bg.setAttribute("width", String(viewBoxSize));
+        bg.setAttribute("height", String(viewBoxSize));
+        bg.setAttribute("fill", "#ffffff");
+        const path = document.createElementNS(svgNS, "path");
+        path.setAttribute("d", pathData);
+        path.setAttribute("fill", "#09090b");
+        svg.appendChild(bg);
+        svg.appendChild(path);
+        qrTarget.replaceChildren(svg);
       }
     }
     if (codeEl) {

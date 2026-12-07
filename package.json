@@ -1,6 +1,6 @@
 {
   "name": "@setsig/browser",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "setsig.com browser & kiosk display SDK for physical presence validation",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -28,7 +28,8 @@
     "url": "https://github.com/setsig/setsig-browser.git"
   },
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [
     "setsig",
